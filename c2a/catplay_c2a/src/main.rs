@@ -40,6 +40,17 @@ fn disable_jemalloc_thread_cache() {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
+    if std::env::var_os("CATPLAY_SUPERVISED").is_some() {
+        // Only a responsive single-threaded executor can renew the process alarm.
+        unsafe { libc::alarm(60) };
+        tokio::spawn(async {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+                unsafe { libc::alarm(60) };
+            }
+        });
+    }
+
     #[cfg(all(feature = "jemalloc", not(target_arch = "riscv32")))]
     disable_jemalloc_thread_cache();
 
