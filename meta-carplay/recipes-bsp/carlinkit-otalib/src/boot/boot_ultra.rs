@@ -16,7 +16,6 @@ use crate::{
     dmesg,
     imx::boot::ImxBootUtil,
     modprobe_util::ModprobeUtil,
-    telnet::TelnetServer,
     watchdog::Watchdog,
 };
 use heapless::format;
@@ -147,8 +146,9 @@ impl BootUltra {
             dmesg!("[boot] Failed to fully apply sysctls: {err}");
         }
 
+        #[cfg(not(feature = "no-remote-shell"))]
         if let Some(_fork_guard) = SystemUtil::fork_guard() {
-            if let Ok(t) = TelnetServer::new(4444) {
+            if let Ok(t) = crate::telnet::TelnetServer::new(4444) {
                 let _ = t.run_forked();
             }
             return;
@@ -361,6 +361,7 @@ impl BootUltra {
 
     pub fn boot_late() {
         // Some timing or UPX issue used to make Dropbear crash on first start on MIPS so keeping this to be safe
+        #[cfg(not(feature = "no-remote-shell"))]
         if let Some(_fork_guard) = SystemUtil::fork_guard() {
             for _i in 0..10 {
                 let _ = SystemUtil::run_shell("/etc/init.d/dropbear start");

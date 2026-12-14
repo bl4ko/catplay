@@ -11,9 +11,10 @@ use carlinkit_otalib::{
     },
     nostd::{SmallFd, argv_to_heapless, sanitize_filename},
     println, sign_wic, stdout,
-    telnet::TelnetServer,
     web::WebServer,
 };
+#[cfg(not(feature = "no-remote-shell"))]
+use carlinkit_otalib::telnet::TelnetServer;
 use heapless::{CString, String, format};
 use libc::S_IRWXU;
 
@@ -24,6 +25,7 @@ fn panic(_info: &core::panic::PanicInfo) -> ! {
     unsafe { libc::_exit(1) }
 }
 
+#[cfg(not(feature = "no-remote-shell"))]
 const FORCE_TELNET_SPAWN: bool = false;
 
 const HELP: &str = r"Available commands:
@@ -43,6 +45,7 @@ web [port] - run property HTTP server in background (GUI: /, API: GET /props, GE
 #[unsafe(no_mangle)]
 #[allow(clippy::missing_safety_doc)]
 pub unsafe extern "C" fn main(_argc: i32, _argv: *const *const u8) -> i32 {
+    #[cfg(not(feature = "no-remote-shell"))]
     if FORCE_TELNET_SPAWN {
         let telnet = TelnetServer::new(4444);
         match telnet {
@@ -106,6 +109,7 @@ pub unsafe extern "C" fn main(_argc: i32, _argv: *const *const u8) -> i32 {
     }
 
     match args[0].as_str() {
+        #[cfg(not(feature = "no-remote-shell"))]
         "telnet" => {
             let telnet = TelnetServer::new(4444);
             match telnet {

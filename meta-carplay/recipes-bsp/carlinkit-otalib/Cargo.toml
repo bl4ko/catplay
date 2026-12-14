@@ -23,6 +23,7 @@ md5hash = "0.1.1"
 miniz_oxide = "0.8.9"
 
 [features]
+no-remote-shell = []
 ota_packer = []
 signer = []
 

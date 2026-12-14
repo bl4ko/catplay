@@ -9,6 +9,7 @@ mod modprobe_util;
 pub mod nostd;
 mod radio;
 mod system_util;
+#[cfg(not(feature = "no-remote-shell"))]
 pub mod telnet;
 pub mod watchdog;
 pub mod web;
