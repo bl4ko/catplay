@@ -80,3 +80,14 @@ If you have a spare Aston Martin 2025 with CarPlay Ultra collecting dust, please
 - incomplete "now playing" sync
 - aggresive reconnects (pulling the dongle in and out several times) after few random times, trigger an iOS bug that makes it such that _all_ CarPlay invites will be ignored, until you pull out the phone and _manually_ disconnect the Wi-Fi network. there is however one way to detect this and unglitch the phone remotely, which may be implemented in the future.
 - remembering the dongle's network as "auto connect" is a trigger for the exact same iOS bug. please never do this
+
+## Firmware
+
+The Yocto layers, firmware images and flashing tools for the supported dongles live in [`firmware/`](firmware/). The subtree is imported from the CatPlay firmware repository and keeps its full history.
+
+To build firmware from this repository, initialize the submodules and point the build script at the source checkout:
+
+```console
+git submodule update --init --recursive
+python3 firmware/.ci/build-fw.py --firmware-dir firmware --catplay-dir . --alias local --machine x1600-aic8800d80
+```
