@@ -1,4 +1,4 @@
-use libc::{iovec, mmsghdr, msghdr, sendmmsg, sockaddr_storage};
+use libc::{iovec, mmsghdr, sendmmsg, sockaddr_storage};
 use std::{io, mem::MaybeUninit, net::SocketAddr, os::fd::AsRawFd};
 
 use super::{sockaddr_storage_to_std, socketaddr_to_storage};
@@ -20,6 +20,16 @@ pub trait UdpSender {
     fn recvmmsg<F>(&self, bufs: &mut [&mut [u8]], on_data: &mut F) -> io::Result<bool>
     where
         F: FnMut(&mut [u8], Option<SocketAddr>);
+}
+
+fn message(iov: *mut iovec, name: *mut libc::c_void, len: libc::socklen_t) -> mmsghdr {
+    // Both headers contain only integers and raw pointers. musl also has private padding.
+    let mut msg: mmsghdr = unsafe { std::mem::zeroed() };
+    msg.msg_hdr.msg_iov = iov;
+    msg.msg_hdr.msg_iovlen = 1;
+    msg.msg_hdr.msg_name = name;
+    msg.msg_hdr.msg_namelen = len;
+    msg
 }
 
 fn sendmmsg_parts(fd: &dyn AsRawFd, bufs: &[&[u8]], peer: Option<SocketAddr>) -> io::Result<usize> {
@@ -51,18 +61,7 @@ fn sendmmsg_parts(fd: &dyn AsRawFd, bufs: &[&[u8]], peer: Option<SocketAddr>) ->
             (std::ptr::null_mut(), 0)
         };
 
-        hdrs[i].write(mmsghdr {
-            msg_hdr: msghdr {
-                msg_name,
-                msg_namelen,
-                msg_iov: iovecs[i].as_mut_ptr(),
-                msg_iovlen: 1,
-                msg_control: std::ptr::null_mut(),
-                msg_controllen: 0,
-                msg_flags: 0,
-            },
-            msg_len: 0,
-        });
+        hdrs[i].write(message(iovecs[i].as_mut_ptr(), msg_name, msg_namelen));
     }
 
     let ret = unsafe {
@@ -125,19 +124,11 @@ impl<S: AsRawFd> UdpSender for S {
                 iov_len: buf.len(),
             });
 
-            let hdr = mmsghdr {
-                msg_hdr: libc::msghdr {
-                    msg_name: addrs[i].as_mut_ptr() as *mut _,
-                    msg_namelen: std::mem::size_of::<sockaddr_storage>() as _,
-                    msg_iov: iovecs[i].as_mut_ptr(),
-                    msg_iovlen: 1,
-                    msg_control: std::ptr::null_mut(),
-                    msg_controllen: 0,
-                    msg_flags: 0,
-                },
-                msg_len: 0,
-            };
-            hdrs[i].write(hdr);
+            hdrs[i].write(message(
+                iovecs[i].as_mut_ptr(),
+                addrs[i].as_mut_ptr().cast(),
+                std::mem::size_of::<sockaddr_storage>() as _,
+            ));
         }
 
         let ret = unsafe {
@@ -175,4 +166,18 @@ impl<S: AsRawFd> UdpSender for S {
 
         Ok(true) // more data
     }
+}
+
+#[test]
+fn round_trip_datagrams() -> io::Result<()> {
+    let socket = std::net::UdpSocket::bind("127.0.0.1:0")?;
+    let addr = socket.local_addr()?;
+    assert_eq!(socket.sendmmsg(&[b"a", b"bc"], Some(addr))?, 2);
+    let mut received = Vec::new();
+    socket.recvmmsg(&mut [&mut [0; 8], &mut [0; 8]], &mut |data, peer| {
+        assert_eq!(peer, Some(addr));
+        received.push(data.to_vec());
+    })?;
+    assert_eq!(received, [b"a".to_vec(), b"bc".to_vec()]);
+    Ok(())
 }
