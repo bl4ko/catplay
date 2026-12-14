@@ -113,6 +113,7 @@ fn main() {
     println!("cargo:rerun-if-changed=asm/chacha20_poly1305_mips-o32.S");
     println!("cargo:rerun-if-changed=asm/chacha20_poly1305_x86_64-linux.S");
     println!("cargo:rerun-if-changed=asm/mips_arch.h");
+    println!("cargo:rerun-if-changed=asm/arm_arch.h");
     println!("cargo:rerun-if-changed=asm/poly1305-riscv32-linux.S");
 }
 
@@ -142,6 +143,7 @@ fn prepare_poly1305_asm_sources(build: &mut cc::Build, out_dir: &Path, arch: &st
             let src = Path::new("asm/chacha20_poly1305_armv8-linux.S");
             let dst = out_dir.join("chacha20_poly1305_armv8-linux.patched.S");
             let mut asm = fs::read_to_string(src).expect("failed to read armv8 chacha20_poly1305 assembly");
+            asm.insert_str(0, "#include \"arm_arch.h\"\n");
 
             asm.push_str(
                 "\n\
