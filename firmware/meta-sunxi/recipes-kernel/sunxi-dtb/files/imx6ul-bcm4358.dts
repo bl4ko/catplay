@@ -1,0 +1,47 @@
+#include "imx6ul-c2a.dtsi"
+
+&{/} {
+	reg_wifi: regulator-wifi {
+		compatible = "regulator-fixed";
+		regulator-name = "wlreg_on";
+		gpio = <&gpio1 5 GPIO_ACTIVE_LOW>;
+		enable-active-low;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		/* regulator-always-on; */
+	};
+
+	bcmdhd_wlan {
+		compatible = "android,bcmdhd_wlan";
+		wlreg_on-supply = <&reg_wifi>; 
+		/* gpio_wl_reg_on = <&gpio1 5 GPIO_ACTIVE_LOW>; */
+	};
+};
+
+&usdhc1 { /* Wi-Fi */
+	pinctrl-names = "default", "state_100mhz", "state_200mhz";
+	pinctrl-0 = <&pinctrl_usdhc1>;
+	pinctrl-1 = <&pinctrl_usdhc1_100mhz>;
+	pinctrl-2 = <&pinctrl_usdhc1_200mhz>;
+	non-removable;
+	no-sd;
+	no-1-8-v;
+	keep-power-in-suspend;
+	wakeup-source;
+	enable-sdio-wakeup; /* realtek */
+	vmmc-supply = <&reg_wifi>;
+	status = "okay";
+};
+
+&uart3 { /* bluetooth */
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_uart3>;
+	uart-has-rtscts;
+	status = "okay";
+
+	bluetooth {
+		compatible = "brcm,bcm4335a0"; /* general device match (no flags) */
+    	max-speed = <3000000>;
+		shutdown-gpios = <&gpio1 1 GPIO_ACTIVE_LOW>; /* as seen in init_gpio.sh */
+	};
+};

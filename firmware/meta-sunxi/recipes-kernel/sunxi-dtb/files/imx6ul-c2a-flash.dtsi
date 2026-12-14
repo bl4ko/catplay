@@ -1,0 +1,44 @@
+&qspi {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_qspi>;
+	status = "okay";
+
+	flash0: flash@0 {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		compatible = "macronix,mx25l12835f", "jedec,spi-nor";
+		spi-max-frequency = <50000000>; /* possibly up to 60 */
+		spi-rx-bus-width = <4>;          // QSPI
+		spi-tx-bus-width = <1>;
+		reg = <0>;
+
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			/* Cover the signed legacy SPL, CSF and provisioning environment. */
+			boot0@0 {
+				label = "boot0";
+				reg = <0x0 C2A_UBOOT_OFFSET_HEX>;
+			};
+
+			uboot@40000 {
+				label = "u-boot.bin";
+				reg = <C2A_UBOOT_OFFSET_HEX C2A_UBOOT_SIZE_HEX>;
+			};
+
+			kernel@c0000 {
+				label = "fitImage";
+				/* Include the unused gap before persist in the physical slot. */
+				reg = <C2A_KERNEL_OFFSET_HEX
+				       (C2A_ROOTFS_OFFSET_HEX - C2A_KERNEL_OFFSET_HEX)>;
+			};
+
+			persist@fc0000 {
+				label = "persist";
+				reg = <C2A_ROOTFS_OFFSET_HEX C2A_ROOTFS_SIZE_HEX>;
+			};
+		};
+	};
+};

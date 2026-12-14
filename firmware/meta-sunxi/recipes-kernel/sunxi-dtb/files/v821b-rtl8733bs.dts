@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/dts-v1/;
+
+#include "sun300i-v821b.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+
+/ {
+	model = "Wooboobox V821B-compatible dongle";
+	compatible = "allwinner,v821b", "allwinner,v821", "allwinner,sun300iw1p1";
+
+	boot-params {
+		compatible = "catplay,boot-params";
+		mmc-async-probe = "sunxi-mmc";
+		main-udc = "musb-hdrc.1.auto";
+		main-role-switch = "44100000.usb";
+		mfi-bus = <1>;
+		mfi-addr = <0x11>;
+	};
+
+	chosen {
+		bootargs = C2A_BOOTARGS;
+	};
+
+	reg_vcc_wifi: regulator-vcc-wifi {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_wifi";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpio = <&pio 3 11 GPIO_ACTIVE_HIGH>;
+
+		/* wifi_en_gpio: PD11 */
+		enable-active-high;
+	};
+
+	wifi_pwrseq: wifi-pwrseq {
+		/* This seems to do nothing on this PCB; there's no real WL_REG_ON */
+		/* Not sure what "en2" originally refers to. */
+		compatible = "mmc-pwrseq-simple";
+		reset-gpios = <&pio 3 17 GPIO_ACTIVE_LOW>;
+
+		/* wifi_en2_gpio: PD17 */
+		post-power-on-delay-ms = <100>;
+		power-off-delay-us = <5000000>;
+	};
+
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x0 0x04000000>;
+	};
+
+	aliases {
+		spi0 = &spif0;
+		spi1 = &spi1;
+	};
+
+	gpio_keys: gpio-keys {
+		compatible = "gpio-keys";
+
+		debug-button {
+			label = "debug-button";
+			gpios = <&pio 2 16 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>; /* PC16 */
+			linux,input-type = <EV_KEY>;
+			linux,code = <KEY_PROG1>;
+			debounce-interval = <20>;
+		};
+	};
+};
+
+&usbphy {
+	/* CarPlay vendor tuning */
+	allwinner,rise-tune = <2>;
+	allwinner,tx-tune = <8>;
+	allwinner,preemp-amp-tune = <3>;
+};
+
+&usb_otg {
+	dr_mode = "peripheral";
+	usb-role-switch;
+	status = "okay";
+};
+
+&spif0 {
+	allwinner,sample-mode = <0>;
+	allwinner,sample-delay = <25>;
+	status = "okay";
+
+	flash@0 {
+		compatible = "jedec,spi-nor";
+		reg = <0>;
+		spi-max-frequency = <100000000>;
+		spi-rx-bus-width = <4>;
+		spi-tx-bus-width = <4>;
+
+	};
+};
+
+&mmc1 {
+	max-frequency = <50000000>;
+	bus-width = <4>;
+	non-removable;
+	cap-sd-highspeed;
+	cap-sdio-irq;
+	ignore-pm-notify;
+	keep-power-in-suspend;
+
+	vmmc-supply = <&reg_vcc_wifi>;
+	mmc-pwrseq = <&wifi_pwrseq>;
+	status = "okay";
+	no-mmc;
+	no-sd;
+	no-sdio-reset;
+};
+
+&i2c1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&twi1_pd_pins>;
+	clock-frequency = <100000>;
+	status = "okay";
+};
+
+&wdt {
+	timeout-sec = <16>;
+	status = "okay";
+};
+
+&uart0 {
+	status = "disabled";
+};
+
+&uart1 {
+	/* bluetooth */
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart1_pd_pins>;
+	uart-has-rtscts;
+	status = "okay";
+
+	bluetooth {
+		compatible = "realtek,rtl8733bs-bt";
+	};
+};
+
+&cpu_opp_table {
+	opp-1000000000 {
+		status = "okay";
+	};
+};
+
+&pio {
+	spi1_mosi_pd13_pin: spi1-mosi-pd13-pin {
+		pins = "PD13";
+		function = "spi1";
+	};
+};
+
+/* Expose board RGB status as one logical LED; only MOSI is used. */
+&spi1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi1_mosi_pd13_pin>;
+	status = "okay";
+
+	led-controller@0 {
+		compatible = "worldsemi,ws2812b";
+		reg = <0>;
+		/* Match the vendor ly_led default: 10000000/11100000, GRB. */
+		spi-max-frequency = <3000000>;
+		bits-per-symbol = <8>;
+		spi-zero-frame = <128>;
+		spi-one-frame = <224>;
+		reset-delay-us = <4000>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		led@0 {
+			reg = <0>;
+			color = <LED_COLOR_ID_RGB>;
+			function = LED_FUNCTION_STATUS;
+		};
+
+	};
+};

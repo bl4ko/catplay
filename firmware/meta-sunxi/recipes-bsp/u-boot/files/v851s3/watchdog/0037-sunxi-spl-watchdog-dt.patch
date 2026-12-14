@@ -1,0 +1,43 @@
+Subject: [PATCH 11/16] sunxi: start SPL watchdog and stop it before FEL
+
+Upstream-Status: Pending
+
+The SPL driver-model watchdog needs the same enabled hardware node as
+U-Boot proper. Keep it in the SPL device tree when bootph filtering runs.
+Stop it when SPL intentionally returns to BootROM FEL, which cannot service
+the timer during a large USB transfer.
+
+---
+diff --git a/arch/arm/mach-sunxi/board.c b/arch/arm/mach-sunxi/board.c
+--- a/arch/arm/mach-sunxi/board.c
++++ b/arch/arm/mach-sunxi/board.c
+@@ -17,6 +17,7 @@
+ #include <serial.h>
+ #include <spl.h>
+ #include <sunxi_gpio.h>
++#include <wdt.h>
+ #include <asm/cache.h>
+ #include <asm/gpio.h>
+ #include <asm/io.h>
+@@ -233,4 +234,9 @@
+ 		return -ENODEV;
+ 
++#if CONFIG_IS_ENABLED(WDT)
++	/* BootROM FEL cannot keep a watchdog alive during USB transfers. */
++	if (wdt_stop_all())
++		return -EIO;
++#endif
+ 	debug("Returning to FEL sp=%x, lr=%x\n", fel_stash.sp, fel_stash.lr);
+ 	return_to_fel(fel_stash.sp, fel_stash.lr);
+ 	return -EIO;
+diff --git a/arch/arm/dts/sunxi-u-boot.dtsi b/arch/arm/dts/sunxi-u-boot.dtsi
+--- a/arch/arm/dts/sunxi-u-boot.dtsi
++++ b/arch/arm/dts/sunxi-u-boot.dtsi
+@@ -22,6 +22,7 @@
+ /* Let U-Boot be the firmware layer that controls the watchdog. */
+ #if defined(CONFIG_MACH_SUN8I_R528) || defined(CONFIG_MACH_SUN8I_V851S)
+ &wdt {
++	bootph-all;
+ 	status = "okay";
+ };
+ #endif
