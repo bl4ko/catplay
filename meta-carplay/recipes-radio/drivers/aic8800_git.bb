@@ -29,7 +29,6 @@ COMPILE_DIR = "${SRC_DIR}/src/SDIO/driver_fw/driver/aic8800"
 FIRMWARE_DIR = "${SRC_DIR}/src/SDIO/driver_fw/fw/"
 
 S = "${COMPILE_DIR}"
-B = "${WORKDIR}/build"
 
 PACKAGES =+ "\
     ${PN}-fw-aic8800 \
